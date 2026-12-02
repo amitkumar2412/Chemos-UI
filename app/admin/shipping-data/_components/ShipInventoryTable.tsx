@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { searchShipInventory, type OwnershipFilter, type ShipInventoryRow } from '../inventoryApi';
 import { formatUtc } from '../format';
 
-type SortKey = 'vessel_name' | 'voyage_departure_port_name' | 'voyage_arrival_port_name' | 'voyage_eta_utc' | 'vessel_type' | 'vessel_subtype' | 'vessel_updated_at';
+type SortKey = 'vessel_name' | 'voyage_departure_port_name' | 'voyage_arrival_port_name' | 'voyage_eta_utc' | 'vessel_type' | 'vessel_subtype' | 'last_updated_at';
 
 const PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -112,7 +112,7 @@ export default function ShipInventoryTable({
     ['voyage_eta_utc', 'ETA (UTC)'],
     ['vessel_type', 'Type'],
     ['vessel_subtype', 'Subtype'],
-    ['vessel_updated_at', 'Vessel Last Updated'],
+    ['last_updated_at', 'Last Scraped'],
   ];
 
   return (
@@ -273,7 +273,7 @@ export default function ShipInventoryTable({
                   <td style={{ padding: '12px', fontSize: '13px', color: 'var(--gray)' }}>{formatUtc(row.voyage_eta_utc)}</td>
                   <td style={{ padding: '12px', fontSize: '13px', color: 'var(--gray)' }}>{row.vessel_type ?? '—'}</td>
                   <td style={{ padding: '12px', fontSize: '13px', color: 'var(--gray)' }}>{row.vessel_subtype ?? '—'}</td>
-                  <td style={{ padding: '12px', fontSize: '13px', color: 'var(--gray)' }}>{formatUtc(row.vessel_updated_at)}</td>
+                  <td style={{ padding: '12px', fontSize: '13px', color: 'var(--gray)' }}>{formatUtc(row.last_updated_at)}</td>
                 </tr>
               );
             })}
