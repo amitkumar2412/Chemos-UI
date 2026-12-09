@@ -51,6 +51,7 @@ export default function PurchaseEditModal({ purchaseId, feedOptions, onClose, on
 
   const [purchaseType, setPurchaseType] = useState('');
   const [fileNo, setFileNo] = useState('');
+  const [sumairoLink, setSumairoLink] = useState('');
   const [companyTo, setCompanyTo] = useState('');
   const [companyFrom, setCompanyFrom] = useState('');
   const [product, setProduct] = useState('');
@@ -107,6 +108,7 @@ export default function PurchaseEditModal({ purchaseId, feedOptions, onClose, on
         setOrder(data);
         setPurchaseType(data.purchaseType || '');
         setFileNo(data.fileNo || '');
+        setSumairoLink(data.sumairoLinkField || '');
         setCompanyTo(data.companyTo || '');
         setCompanyFrom(data.companyFrom || '');
         setProduct(getProductName(data.product));
@@ -182,6 +184,7 @@ export default function PurchaseEditModal({ purchaseId, feedOptions, onClose, on
       await updatePurchase(order.id, {
         // Hidden in the UI; pass the existing value through so an edit doesn't blank it.
         file_no: fileNo.trim() || undefined,
+        sumairo_link_field: sumairoLink.trim(),
         purchaseType,
         companyTo,
         companyFrom,
@@ -243,6 +246,16 @@ export default function PurchaseEditModal({ purchaseId, feedOptions, onClose, on
           {!fetching && !fetchError && order && (
             <>
               <div className="form-grid">
+
+                <div className="fg">
+                  <label className="fl">Sumairo Link Number</label>
+                  <input
+                    className="fi"
+                    value={sumairoLink}
+                    onChange={e => setSumairoLink(e.target.value)}
+                    placeholder="e.g. PO123"
+                  />
+                </div>
 
                 <div className="fg">
                   <label className="fl">Purchase Type</label>

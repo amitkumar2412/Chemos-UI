@@ -40,6 +40,7 @@ export default function SaleEntryCard({ feedOptions, onSubmit, initialData }: Sa
   ];
   const [purchaseType, setPurchaseType] = useState(initialData?.purchase_type || '');
   const [fileNo, setFileNo] = useState(initialData?.file_no || '');
+  const [sumairoLink, setSumairoLink] = useState(initialData?.sumairo_link_field || '');
   const [fileNoError, setFileNoError] = useState<string | null>(null);
   const DUP_MSG = 'This File No already exists. Please use a different one.';
   const checkFileNo = async (): Promise<boolean> => {
@@ -202,6 +203,7 @@ export default function SaleEntryCard({ feedOptions, onSubmit, initialData }: Sa
         company_to: companyTo,
         purchase_type: purchaseType,
         file_no: fileNo.trim(),
+        sumairo_link_field: sumairoLink.trim() || undefined,
         company_from: companyFrom,
         product: productId || product,
         ship_id: shipId,
@@ -283,6 +285,12 @@ export default function SaleEntryCard({ feedOptions, onSubmit, initialData }: Sa
               style={fileNoError ? { borderColor: 'var(--red, #dc2626)' } : undefined}
               placeholder="e.g. FN-2026-001" />
             {fileNoError && <div style={{ color: 'var(--red, #dc2626)', fontSize: '12px', marginTop: '4px' }}>{fileNoError}</div>}
+          </div>
+          <div className="fg">
+            <label className="fl">Sumairo Link Number</label>
+            <input className="fi" id="f-sumairo-link" value={sumairoLink}
+              onChange={e => setSumairoLink(e.target.value)}
+              placeholder="e.g. PO123" />
           </div>
         </div>
 
