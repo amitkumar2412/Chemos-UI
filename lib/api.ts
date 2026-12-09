@@ -253,6 +253,7 @@ export function getStatusId(status: StatusValue | undefined): string {
 export interface PurchaseOrder {
   id: string;
   fileNo?: string | null;
+  sumairoLinkField?: string | null;
   companyTo: string;
   purchaseType: string;
   companyFrom: string;

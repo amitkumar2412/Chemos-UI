@@ -61,6 +61,7 @@ export interface SalePunchPayload {
 
    purchase_type: string;
   file_no?: string;
+  sumairo_link_field?: string;
   company_to: string;
   company_from: string;
   product: string;
@@ -203,6 +204,7 @@ export interface CreateSaleResponse {
 
 export interface PurchaseFormPayload {
   file_no?: string;
+  sumairo_link_field?: string;
   purchaseType?: string;
   companyTo?: string;
   companyFrom?: string;
