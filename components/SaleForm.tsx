@@ -27,6 +27,12 @@ type ResultState = { msg: string; ok: boolean; detail?: string } | null;
 
 const DELIVERY_TERMS = ['CIF', 'CFR', 'FOB' ,'FOR-DELIVERED','EX-WORKS'];
 
+function getDeliveryTerms(saleType: string): string[] {
+  if (saleType === 'Export' || saleType === 'HSS') return ['CIF', 'FOB', 'CFR'];
+  if (saleType === 'Local') return ['EX-WORKS', 'FOR-DELIVERED'];
+  return DELIVERY_TERMS;
+}
+
 export default function SaleForm({ feedOptions, onSubmit, initialData }: SaleFormProps) {
   const [saleType, setSaleType] = useState(initialData?.salesType || 'Export');
   // Form state
@@ -54,6 +60,10 @@ export default function SaleForm({ feedOptions, onSubmit, initialData }: SaleFor
   const [salesPerson, setSalesPerson] = useState(initialData?.salesPerson || '');
   const [salesPersonId, setSalesPersonId] = useState('');
   const [brokerName, setBrokerName] = useState(initialData?.brokerName || '');
+  const [sumairoSalesOrderNo, setSumairoSalesOrderNo] = useState(initialData?.sumairoSalesOrderNo || '');
+  const [freight, setFreight] = useState(initialData?.freight != null ? String(initialData.freight) : '');
+
+  const isFor = deliveryTerm.startsWith('FOR');
 
   // UI state
   const [submitting, setSubmitting] = useState(false);
@@ -84,6 +94,7 @@ export default function SaleForm({ feedOptions, onSubmit, initialData }: SaleFor
     setCompanyFrom(''); setCompanyTo(''); setProduct(''); setProductId(''); setOrigin(''); setMake(''); setPackaging(''); setPort(''); setPortId('');
     setQuantity(''); setPrice(''); setPayment(''); setDeliveryTerm(''); setStorageDays(''); setTransitTolerance(''); setMarketPrice(''); setMarketStatus(''); setMessage('');
     setVesselName(''); setRemarks(''); setSalesPerson(''); setSalesPersonId(''); setBrokerName('');
+    setSumairoSalesOrderNo(''); setFreight('');
     setResult(null);
     setOrderDate(new Date().toISOString().slice(0, 10));
   };
@@ -132,6 +143,8 @@ export default function SaleForm({ feedOptions, onSubmit, initialData }: SaleFor
         remarks,
         salesPerson: salesPersonId || salesPerson,
         brokerName,
+        sumairoSalesOrderNo: sumairoSalesOrderNo || undefined,
+        freight: isFor && freight !== '' && Number.isFinite(parseFloat(freight)) ? parseFloat(freight) : null,
       });
       setResult({
         msg: `Sale #${data.id} recorded — ${qty.toLocaleString('en-IN')} MT @ ₹${priceVal.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`,
@@ -158,14 +171,22 @@ export default function SaleForm({ feedOptions, onSubmit, initialData }: SaleFor
 
         <div className="form-grid">
           {/* Row 0: Sale Type */}
-          <div className="fg wide">
+          <div className="fg">
             <label className="fl">Sale Type</label>
-            <select className="fi" value={saleType} onChange={e => setSaleType(e.target.value as 'Export' | 'Local' | 'HSS' | 'TOW')}>
+            <select className="fi" value={saleType} onChange={e => {
+              const t = e.target.value;
+              setSaleType(t);
+              if (!getDeliveryTerms(t).includes(deliveryTerm)) setDeliveryTerm('');
+            }}>
               <option value="Export">Export</option>
               <option value="Local">Local</option>
               <option value="HSS">HSS</option>
               <option value="TOW">TOW</option>
             </select>
+          </div>
+          <div className="fg">
+            <label className="fl">Sumairo Sales Order No</label>
+            <input className="fi" value={sumairoSalesOrderNo} onChange={e => setSumairoSalesOrderNo(e.target.value)} placeholder="e.g. SO-001" />
           </div>
 
           {/* Row 1: Date */}
@@ -242,11 +263,18 @@ export default function SaleForm({ feedOptions, onSubmit, initialData }: SaleFor
             <label className="fl">Delivery Term</label>
             <select className="fi" value={deliveryTerm} onChange={e => setDeliveryTerm(e.target.value)}>
               <option value="">Select…</option>
-              {DELIVERY_TERMS.map((t) => (
+              {getDeliveryTerms(saleType).map((t) => (
                 <option key={t} value={t}>{t}</option>
               ))}
             </select>
           </div>
+          {isFor && (
+            <div className="fg">
+              <label className="fl">Freight</label>
+              <input className="fi" type="number" min={0} step={0.01} placeholder="0.00"
+                value={freight} onChange={e => setFreight(e.target.value)} />
+            </div>
+          )}
 
           {/* Row 6: Storage Days, Transit Tolerance */}
           <div className="fg">

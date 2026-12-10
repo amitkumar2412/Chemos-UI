@@ -71,7 +71,7 @@ export default function SaleLiftedTemplatePage() {
       <div className="page-header">
         <div>
           <h1>Sale Lifted Template</h1>
-          <p>Download the CSV template, fill in lifted/remaining quantities, then upload</p>
+          <p>Download the lifted/remaining quantity report. Upload only checks the file — it no longer changes data.</p>
         </div>
         <div style={{ display: 'flex', gap: '12px', flexShrink: 0 }}>
           <button
@@ -165,6 +165,16 @@ export default function SaleLiftedTemplatePage() {
 
       {/* Content */}
       <div className="page-content">
+        <div style={{
+          marginBottom: '16px', padding: '12px 16px', borderRadius: '8px', fontSize: '13px', lineHeight: 1.6,
+          background: 'rgba(66,153,225,0.08)', border: '1px solid rgba(66,153,225,0.3)', color: 'var(--blue)',
+        }}>
+          ℹ Lifted quantity is now calculated from each sale&apos;s <strong>Liftings &amp; Payments</strong> register
+          (Order Management → Sales → ⋮ → Liftings &amp; Payments). Uploading this CSV no longer updates lifted or
+          remaining quantities — rows whose LIFTED_QTY differs from the register are listed as errors so you can
+          spot mismatches.
+        </div>
+
         {uploadError && (
           <div
             style={{
@@ -210,7 +220,7 @@ export default function SaleLiftedTemplatePage() {
               No uploads yet
             </h3>
             <p style={{ color: 'var(--gray)', marginBottom: '24px' }}>
-              Download the template CSV, fill in the lifted/remaining quantity data, then upload it here
+              Download the CSV to review lifted/remaining quantities. Record new liftings in Liftings &amp; Payments.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <button

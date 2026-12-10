@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import {
   fetchAllPurchases,
   fetchAllSalesComplete,
+  searchPurchases,
+  searchSales,
   confirmPurchase,
   unconfirmPurchase,
   cancelPurchase,
@@ -25,10 +27,12 @@ import { ApiError } from '@/lib/apiClient';
 import PurchaseDetailModal from '@/components/PurchaseDetailModal';
 import PurchaseEditModal from '@/components/PurchaseEditModal';
 import PurchaseReceiptModal from '@/components/PurchaseReceiptModal';
+import type { ReceiptsPart } from '@/components/PurchaseReceiptsSection';
 import SaleDetailModal from '@/components/SaleDetailModal';
 import SaleEditModal from '@/components/SaleEditModal';
-import SaleLiftedQtyModal from '@/components/SaleLiftedQtyModal';
+import SaleLiftingsModal from '@/components/SaleLiftingsModal';
 import ActionMenu from '@/components/ActionMenu';
+import SearchBox from '@/components/SearchBox';
 import Toast from '@/components/Toast';
 import { usePermissions } from '@/lib/permissions/usePermissions';
 
@@ -40,6 +44,7 @@ type FilterType = 'purchase' | 'sale';
 type OrderAction = 'confirm' | 'unconfirm' | 'cancel';
 
 const PAGE_SIZE = 15;
+const SEARCH_LIMIT = 1000;
 
 const ACTION_VERB: Record<OrderAction, string> = {
   confirm: 'confirmed',
@@ -65,14 +70,20 @@ export default function AdminPage() {
   const [purchasePage, setPurchasePage] = useState(0);
   const [salePage, setSalePage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+  // null = no active search (show the full list)
+  const [purchaseResults, setPurchaseResults] = useState<PurchaseOrder[] | null>(null);
+  const [saleResults, setSaleResults] = useState<SaleEntry[] | null>(null);
   const [feedOptions, setFeedOptions] = useState<FeedOptions>(EMPTY_OPTIONS);
   const [actioning, setActioning] = useState<{ id: string; action: OrderAction } | null>(null);
   const [viewingPurchaseId, setViewingPurchaseId] = useState<string | null>(null);
   const [viewingSaleId, setViewingSaleId] = useState<string | null>(null);
   const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [receiptPurchaseId, setReceiptPurchaseId] = useState<string | null>(null);
-  const [liftedQtySaleId, setLiftedQtySaleId] = useState<string | null>(null);
+  const [receiptTarget, setReceiptTarget] = useState<{ id: string; part: ReceiptsPart } | null>(null);
+  const [liftingsSaleId, setLiftingsSaleId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; ok: boolean; visible: boolean }>({
     message: '', ok: true, visible: false,
   });
@@ -98,8 +109,43 @@ export default function AdminPage() {
       console.error('Failed to load orders:', error);
     } finally {
       setLoading(false);
+      setReloadTick((t) => t + 1);
     }
   }, [canViewPurchases, canViewSales]);
+
+  // Server-side search: purchase search on the Purchase tab, sales search on the Sales tab
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setPurchaseResults(null);
+      setSaleResults(null);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    // SearchBox already debounces typing, so search immediately here
+    const timer = setTimeout(async () => {
+      try {
+        if (filter === 'purchase') {
+          const res = await searchPurchases(q, 0, SEARCH_LIMIT);
+          if (!cancelled) { setPurchaseResults(res.content ?? []); setPurchasePage(0); }
+        } else {
+          const res = await searchSales(q, 0, SEARCH_LIMIT);
+          if (!cancelled) { setSaleResults(res.content ?? []); setSalePage(0); }
+        }
+      } catch (error) {
+        console.error('Search failed:', error);
+        if (!cancelled) {
+          if (filter === 'purchase') setPurchaseResults([]);
+          else setSaleResults([]);
+        }
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 0);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [searchQuery, filter, reloadTick]);
 
   useEffect(() => {
     if (!canViewPurchases && canViewSales) setFilter('sale');
@@ -133,6 +179,7 @@ export default function AdminPage() {
     try {
       const updated = await PURCHASE_ACTIONS[action](id);
       setPurchaseOrders((prev) => prev.map((o) => (o.id === id ? updated : o)));
+      setPurchaseResults((prev) => prev && prev.map((o) => (o.id === id ? updated : o)));
       showToast(`Purchase order ${id} has been ${ACTION_VERB[action]}.`, true);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -151,6 +198,7 @@ export default function AdminPage() {
     try {
       const updated = await SALE_ACTIONS[action](id);
       setSaleOrders((prev) => prev.map((o) => (o.id === id ? updated : o)));
+      setSaleResults((prev) => prev && prev.map((o) => (o.id === id ? updated : o)));
       showToast(`Sale order ${id} has been ${ACTION_VERB[action]}.`, true);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -189,13 +237,15 @@ export default function AdminPage() {
     );
   }
 
-  const purchaseTotalPages = Math.max(1, Math.ceil(purchaseOrders.length / PAGE_SIZE));
-  const saleTotalPages = Math.max(1, Math.ceil(saleOrders.length / PAGE_SIZE));
-  const pagedPurchaseOrders = purchaseOrders.slice(
+  const shownPurchases = purchaseResults ?? purchaseOrders;
+  const shownSales = saleResults ?? saleOrders;
+  const purchaseTotalPages = Math.max(1, Math.ceil(shownPurchases.length / PAGE_SIZE));
+  const saleTotalPages = Math.max(1, Math.ceil(shownSales.length / PAGE_SIZE));
+  const pagedPurchaseOrders = shownPurchases.slice(
     purchasePage * PAGE_SIZE,
     purchasePage * PAGE_SIZE + PAGE_SIZE
   );
-  const pagedSaleOrders = saleOrders.slice(salePage * PAGE_SIZE, salePage * PAGE_SIZE + PAGE_SIZE);
+  const pagedSaleOrders = shownSales.slice(salePage * PAGE_SIZE, salePage * PAGE_SIZE + PAGE_SIZE);
 
   return (
     <div style={{ padding: '0', height: '100%' }}>
@@ -212,6 +262,7 @@ export default function AdminPage() {
           </p>
         </div>
 
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
         {canViewPurchases && canViewSales && (
           <div
             style={{
@@ -237,12 +288,17 @@ export default function AdminPage() {
             />
           </div>
         )}
+        </div>
       </div>
 
       <div className="page-content">
-        {loading ? (
+        <SearchBox
+          onSearch={setSearchQuery}
+          placeholder={filter === 'purchase' ? 'Search purchase orders by product, company…' : 'Search sales orders by product, company…'}
+        />
+        {loading || searching ? (
           <div style={{ textAlign: 'center', padding: '60px', color: 'var(--gray)' }}>
-            Loading orders…
+            {loading ? 'Loading orders…' : 'Searching…'}
           </div>
         ) : filter === 'purchase' && canViewPurchases ? (
           <>
@@ -252,12 +308,12 @@ export default function AdminPage() {
               onAction={handlePurchaseAction}
               onView={setViewingPurchaseId}
               onEdit={setEditingPurchaseId}
-              onDataUpdater={setReceiptPurchaseId}
+              onDataUpdater={(id, part) => setReceiptTarget({ id, part })}
             />
             <PaginationBar
               page={purchasePage}
               totalPages={purchaseTotalPages}
-              totalItems={purchaseOrders.length}
+              totalItems={shownPurchases.length}
               pageSize={PAGE_SIZE}
               onPageChange={setPurchasePage}
             />
@@ -270,12 +326,12 @@ export default function AdminPage() {
               onAction={handleSaleAction}
               onView={setViewingSaleId}
               onEdit={(sale) => setEditingId(sale.id)}
-              onLiftedQty={setLiftedQtySaleId}
+              onLiftings={setLiftingsSaleId}
             />
             <PaginationBar
               page={salePage}
               totalPages={saleTotalPages}
-              totalItems={saleOrders.length}
+              totalItems={shownSales.length}
               pageSize={PAGE_SIZE}
               onPageChange={setSalePage}
             />
@@ -291,8 +347,10 @@ export default function AdminPage() {
         onSaved={loadOrders}
       />
       <PurchaseReceiptModal
-        purchaseId={can('purchases', 'canEdit') ? receiptPurchaseId : null}
-        onClose={() => setReceiptPurchaseId(null)}
+        purchaseId={canViewPurchases ? receiptTarget?.id ?? null : null}
+        part={receiptTarget?.part ?? 'quantity'}
+        canEdit={can('purchases', 'canEdit')}
+        onClose={() => setReceiptTarget(null)}
         onSaved={loadOrders}
       />
       <SaleDetailModal saleId={viewingSaleId} onClose={() => setViewingSaleId(null)} />
@@ -302,13 +360,11 @@ export default function AdminPage() {
         onClose={() => setEditingId(null)}
         onSaved={loadOrders}
       />
-      <SaleLiftedQtyModal
-        saleId={can('sales', 'canEdit') ? liftedQtySaleId : null}
-        onClose={() => setLiftedQtySaleId(null)}
-        onSaved={() => {
-          loadOrders();
-          showToast(`Lifted quantity updated for sale order ${liftedQtySaleId}.`, true);
-        }}
+      <SaleLiftingsModal
+        saleId={canViewSales ? liftingsSaleId : null}
+        canEdit={can('sales', 'canEdit')}
+        onClose={() => setLiftingsSaleId(null)}
+        onSaved={loadOrders}
       />
       <Toast message={toast.message} ok={toast.ok} visible={toast.visible} />
     </div>
@@ -366,7 +422,7 @@ function PurchaseTable({
   onAction: (id: string, action: OrderAction) => void;
   onView: (id: string) => void;
   onEdit: (id: string) => void;
-  onDataUpdater: (id: string) => void;
+  onDataUpdater: (id: string, part: ReceiptsPart) => void;
 }) {
   const { can } = usePermissions();
   if (orders.length === 0) return <EmptyState label="purchase" />;
@@ -420,8 +476,19 @@ function PurchaseTable({
                   <ActionMenu items={[
                     { label: 'View Details', onClick: () => onView(o.id) },
                     ...(can('purchases', 'canEdit') ? [{ label: 'Edit', onClick: () => onEdit(o.id) }] : []),
-                    ...(can('purchases', 'canEdit') && (getStatusId(o.status) || getStatusName(o.status)).toUpperCase() === 'CONFIRMED'
-                      ? [{ label: 'Data-Updater', onClick: () => onDataUpdater(o.id), color: '#4299e1' }]
+                    ...((getStatusId(o.status) || getStatusName(o.status)).toUpperCase() === 'CONFIRMED'
+                      ? [
+                          {
+                            label: can('purchases', 'canEdit') ? 'Quantity Received' : 'View Quantity Received',
+                            onClick: () => onDataUpdater(o.id, 'quantity'),
+                            color: '#4299e1',
+                          },
+                          {
+                            label: can('purchases', 'canEdit') ? 'Payments' : 'View Payments',
+                            onClick: () => onDataUpdater(o.id, 'payment'),
+                            color: '#48bb78',
+                          },
+                        ]
                       : []),
                     ...(can('purchases', 'canApprove') ? orderActionItems(o.id, o.status, actioning, onAction) : []),
                   ]} />
@@ -443,14 +510,14 @@ function SaleTable({
   onAction,
   onView,
   onEdit,
-  onLiftedQty,
+  onLiftings,
 }: {
   orders: SaleEntry[];
   actioning: { id: string; action: OrderAction } | null;
   onAction: (id: string, action: OrderAction) => void;
   onView: (id: string) => void;
   onEdit: (sale: SaleEntry) => void;
-  onLiftedQty: (id: string) => void;
+  onLiftings: (id: string) => void;
 }) {
   const { can } = usePermissions();
   if (orders.length === 0) return <EmptyState label="sale" />;
@@ -508,8 +575,12 @@ function SaleTable({
                   <ActionMenu items={[
                     { label: 'View Details', onClick: () => onView(o.id) },
                     ...(can('sales', 'canEdit') ? [{ label: 'Edit', onClick: () => onEdit(o) }] : []),
-                    ...(can('sales', 'canEdit') && (getStatusId(o.status) || getStatusName(o.status)).toUpperCase() === 'CONFIRMED'
-                      ? [{ label: 'Update Lifted Qty', onClick: () => onLiftedQty(o.id), color: '#4299e1' }]
+                    ...((getStatusId(o.status) || getStatusName(o.status)).toUpperCase() === 'CONFIRMED'
+                      ? [{
+                          label: can('sales', 'canEdit') ? 'Liftings & Payments' : 'View Liftings & Payments',
+                          onClick: () => onLiftings(o.id),
+                          color: '#48bb78',
+                        }]
                       : []),
                     ...(can('sales', 'canApprove') ? orderActionItems(o.id, o.status, actioning, onAction) : []),
                   ]} />

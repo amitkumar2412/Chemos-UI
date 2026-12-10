@@ -8,6 +8,8 @@ interface CompanyAutocompleteInputProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** Show the "+ Add … as new company" option. Defaults to true. */
+  allowCreate?: boolean;
 }
 
 
@@ -31,6 +33,7 @@ export default function CompanyAutocompleteInput({
   value,
   onChange,
   placeholder,
+  allowCreate = true,
 }: CompanyAutocompleteInputProps) {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showList, setShowList] = useState(false);
@@ -121,7 +124,7 @@ export default function CompanyAutocompleteInput({
   const exactMatch = suggestions.some(
     (s) => value && typeof value === 'string' && s.toLowerCase() === value.trim().toLowerCase()
   );
-  const showCreate = value && typeof value === 'string' && value.trim().length > 0 && !exactMatch && !loading;
+  const showCreate = allowCreate && value && typeof value === 'string' && value.trim().length > 0 && !exactMatch && !loading;
 
   const allItems = suggestions;
 

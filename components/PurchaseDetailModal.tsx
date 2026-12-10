@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import Modal from '@/components/Modal';
-import { fetchPurchaseById, getPortName, getProductName, getPaymentTermName, getOriginName } from '@/lib/api';
+import { fetchPurchaseById, getPortName, getProductName, getPaymentTermName, getOriginName, getStatusId, getStatusName } from '@/lib/api';
+import PurchaseReceiptsSection, { ReceiptsUnavailable } from '@/components/PurchaseReceiptsSection';
+import { usePermissions } from '@/lib/permissions/usePermissions';
 import type { PurchaseOrder } from '@/lib/api';
 
 interface Props {
@@ -45,9 +47,16 @@ export default function PurchaseDetailModal({ purchaseId, onClose }: Props) {
   const [order, setOrder] = useState<PurchaseOrder | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { can } = usePermissions();
+
+  // Re-read derived fields (quantityReceived, payDueDate) after a receipt/payment change
+  const refreshOrder = () => {
+    if (purchaseId) fetchPurchaseById(purchaseId).then(setOrder).catch(() => {});
+  };
 
   useEffect(() => {
     if (!purchaseId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset before fetching a new order
     setLoading(true);
     setError(null);
     setOrder(null);
@@ -122,7 +131,26 @@ export default function PurchaseDetailModal({ purchaseId, onClose }: Props) {
           <Section title="Payment">
             <Field label="Payment Term" value={getPaymentTermName(order.paymentTerm)} />
             <Field label="Payment Days" value={order.paymentDays} />
+            <Field label="Quantity Received" value={`${fmt(order.quantityReceived ?? 0)} MT`} />
+            <Field label="Pay Due Date" value={order.payDueDate ?? '—'} />
           </Section>
+
+          {can('purchases') && (
+            <Section title="Receipts & Payments">
+              <div style={{ gridColumn: '1 / -1' }}>
+                {(getStatusId(order.status) || getStatusName(order.status)).toUpperCase() === 'CONFIRMED' ? (
+                  <PurchaseReceiptsSection
+                    key={order.id}
+                    purchaseId={order.id}
+                    canEdit={can('purchases', 'canEdit')}
+                    onChanged={refreshOrder}
+                  />
+                ) : (
+                  <ReceiptsUnavailable />
+                )}
+              </div>
+            </Section>
+          )}
         </div>
       )}
     </Modal>
