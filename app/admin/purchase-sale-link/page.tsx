@@ -5,11 +5,15 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   fetchAllPurchases, fetchAllSalesComplete, getPortName, getProductName, getPaymentTermName,
   createLink, updateLink, deleteLink, getSaleSummary, getPurchaseSummary, fetchMyLinks, fetchNegativeLinks,
+  searchPurchases, searchSales,
   fetchNegativeLinkHistory, getOriginName, getProductId, getStatusName, getStatusId,
   type PurchaseOrder, type SalePurchaseLink, type StatusValue, type NegativeLinkHistoryEntry,
 } from '@/lib/api';
 import type { SaleEntry } from '@/lib/types';
 import { useAppSelector } from '@/lib/redux/hooks';
+import SearchBox from '@/components/SearchBox';
+
+const SEARCH_LIMIT = 1000;
 
 interface PSLink {
   id: string;
@@ -638,6 +642,34 @@ export default function PurchaseSaleLinkPage() {
   const [editingLink, setEditingLink] = useState<EditingLink | null>(null);
   const [oversaleHistory, setOversaleHistory] = useState<NegativeLinkHistoryEntry[]>([]);
   const [oversaleHistoryLoading, setOversaleHistoryLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  // null = no active search; otherwise the ids matching the query
+  const [matchedPurchaseIds, setMatchedPurchaseIds] = useState<Set<string> | null>(null);
+  const [matchedSaleIds, setMatchedSaleIds] = useState<Set<string> | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  // One search box drives both the purchase search and the sales search simultaneously
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setMatchedPurchaseIds(null);
+      setMatchedSaleIds(null);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    Promise.allSettled([
+      searchPurchases(q, 0, SEARCH_LIMIT),
+      searchSales(q, 0, SEARCH_LIMIT),
+    ]).then(([pRes, sRes]) => {
+      if (cancelled) return;
+      setMatchedPurchaseIds(new Set(pRes.status === 'fulfilled' ? (pRes.value.content ?? []).map((p) => p.id) : []));
+      setMatchedSaleIds(new Set(sRes.status === 'fulfilled' ? (sRes.value.content ?? []).map((s) => s.id) : []));
+      setSearching(false);
+    });
+    return () => { cancelled = true; };
+  }, [searchQuery]);
 
   useEffect(() => {
     // Fetch all purchases + all sales to build the unified product list
@@ -752,6 +784,7 @@ export default function PurchaseSaleLinkPage() {
     setSelectedPurchaseId(null);
     setSelectedSaleId(null);
     setShowModal(false);
+    setSearchQuery('');
   };
 
   const handlePurchaseClick = (id: string) => {
@@ -856,6 +889,8 @@ export default function PurchaseSaleLinkPage() {
     }
   };
 
+  const visiblePurchases = matchedPurchaseIds ? purchases.filter((p) => matchedPurchaseIds.has(p.id)) : purchases;
+  const visibleSales = matchedSaleIds ? sales.filter((s) => matchedSaleIds.has(s.id)) : sales;
   const selectedPurchase = purchases.find((p) => p.id === selectedPurchaseId) ?? null;
   const selectedSale = sales.find((s) => s.id === selectedSaleId) ?? null;
   const alreadyLinked = !!(selectedPurchaseId && selectedSaleId &&
@@ -1094,6 +1129,12 @@ export default function PurchaseSaleLinkPage() {
           <div style={{ textAlign: 'center', padding: '60px', color: 'var(--gray)' }}>Loading confirmed orders…</div>
         ) : (
           <>
+            <SearchBox
+              key={product}
+              onSearch={setSearchQuery}
+              placeholder="Search purchase and sale orders by vessel, company, port…"
+            />
+
             {/* Selection hint */}
             <div style={{
               display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px',
@@ -1110,9 +1151,11 @@ export default function PurchaseSaleLinkPage() {
             {/* ── Two-column ── */}
             <div className="rsp-stack" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '24px' }}>
               {/* Purchase column */}
-              <Section title={`Purchase Orders — CONFIRMED (${purchases.length})`} accent="var(--blue)">
-                {purchases.length === 0 ? (
-                  <EmptyList label="confirmed purchase orders for this product" />
+              <Section title={`Purchase Orders — CONFIRMED (${visiblePurchases.length})`} accent="var(--blue)">
+                {searching ? (
+                  <div style={{ padding: '24px', color: 'var(--gray)', fontSize: '13px' }}>Searching…</div>
+                ) : visiblePurchases.length === 0 ? (
+                  <EmptyList label={matchedPurchaseIds ? 'purchase orders matching your search' : 'confirmed purchase orders for this product'} />
                 ) : (
                   <div className="table-scroll" style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '560px' }}>
@@ -1128,7 +1171,7 @@ export default function PurchaseSaleLinkPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {purchases.map((p) => {
+                        {visiblePurchases.map((p) => {
                           const isSelected = selectedPurchaseId === p.id;
                           const linkedCount = links.filter((l) => l.purchaseId === p.id).length;
                           return (
@@ -1182,9 +1225,11 @@ export default function PurchaseSaleLinkPage() {
               </Section>
 
               {/* Sale column */}
-              <Section title={`Sale Orders — CONFIRMED (${sales.length})`} accent="var(--teal)">
-                {sales.length === 0 ? (
-                  <EmptyList label="confirmed sale orders for this product" />
+              <Section title={`Sale Orders — CONFIRMED (${visibleSales.length})`} accent="var(--teal)">
+                {searching ? (
+                  <div style={{ padding: '24px', color: 'var(--gray)', fontSize: '13px' }}>Searching…</div>
+                ) : visibleSales.length === 0 ? (
+                  <EmptyList label={matchedSaleIds ? 'sale orders matching your search' : 'confirmed sale orders for this product'} />
                 ) : (
                   <div className="table-scroll" style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: '10px' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '460px' }}>
@@ -1198,7 +1243,7 @@ export default function PurchaseSaleLinkPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {sales.map((s) => {
+                        {visibleSales.map((s) => {
                           const isSelected = selectedSaleId === s.id;
                           const linkedCount = links.filter((l) => l.saleId === s.id).length;
                           return (

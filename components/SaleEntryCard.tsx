@@ -29,6 +29,11 @@ interface SaleEntryCardProps {
 const DELIVERY_TERMS = ['CIF', 'CFR', 'FOB' ,'FOR DELIVERED', 'EX-WORKS' ];
 const PURCHASE_TYPES = ['Import', 'HSS', 'Local', 'Tow'];
 
+function getDeliveryTerms(purchaseType: string): string[] {
+  if (['Import', 'Export', 'HSS'].includes(purchaseType)) return ['CIF', 'FOB', 'CFR'];
+  return DELIVERY_TERMS;
+}
+
 
 export default function SaleEntryCard({ feedOptions, onSubmit, initialData }: SaleEntryCardProps) {
   // Form state
@@ -265,7 +270,11 @@ export default function SaleEntryCard({ feedOptions, onSubmit, initialData }: Sa
         <div className="form-grid top-row">
           <div className="fg">
             <label className="fl">Purchase Type</label>
-            <select className="fi" value={purchaseType} onChange={e => setPurchaseType(e.target.value)}>
+            <select className="fi" value={purchaseType} onChange={e => {
+              const t = e.target.value;
+              setPurchaseType(t);
+              if (!getDeliveryTerms(t).includes(deliveryTerm)) setDeliveryTerm('');
+            }}>
               <option value="">Select…</option>
               {PURCHASE_TYPES.map((t) => (
                 <option key={t} value={t}>{t}</option>
@@ -306,7 +315,7 @@ export default function SaleEntryCard({ feedOptions, onSubmit, initialData }: Sa
           <div className="fg">
             <label className="fl">Seller <span className="req">*</span></label>
             <CompanyAutocompleteInput id="f-company-from" value={companyFrom} onChange={setCompanyFrom}
-              placeholder="Seller / supplier name" />
+              placeholder="Seller / supplier name" allowCreate={false} />
           </div>
 
           {/* Product, Origin, Make */}
@@ -446,7 +455,7 @@ export default function SaleEntryCard({ feedOptions, onSubmit, initialData }: Sa
             <label className="fl">Inco Term</label>
             <select className="fi" value={deliveryTerm} onChange={e => setDeliveryTerm(e.target.value)}>
               <option value="">Select…</option>
-              {DELIVERY_TERMS.map((t) => (
+              {getDeliveryTerms(purchaseType).map((t) => (
                 <option key={t} value={t}>{t}</option>
               ))}
             </select>

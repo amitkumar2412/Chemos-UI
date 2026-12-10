@@ -18,6 +18,12 @@ interface Props {
 }
 
 const DELIVERY_TERMS = ['CIF', 'CFR', 'FOB', 'FOR-DELIVERED', 'EX-WORKS'];
+
+function getDeliveryTerms(saleType: string): string[] {
+  if (saleType === 'Export' || saleType === 'HSS') return ['CIF', 'FOB', 'CFR'];
+  if (saleType === 'Local') return ['EX-WORKS', 'FOR-DELIVERED'];
+  return DELIVERY_TERMS;
+}
 const COMPANY_FROM_OPTIONS = ['KLJ Resources', 'Sidhe Petrochemical', 'Sidhgun Technologies'];
 
 export default function SaleEditModal({ saleId, feedOptions, onClose, onSaved }: Props) {
@@ -47,6 +53,9 @@ export default function SaleEditModal({ saleId, feedOptions, onClose, onSaved }:
   const [salesPerson, setSalesPerson] = useState('');
   const [salesPersonId, setSalesPersonId] = useState('');
   const [brokerName, setBrokerName] = useState('');
+  const [fileNo, setFileNo] = useState('');
+  const [sumairoSalesOrderNo, setSumairoSalesOrderNo] = useState('');
+  const [freight, setFreight] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -89,12 +98,17 @@ export default function SaleEditModal({ saleId, feedOptions, onClose, onSaved }:
         setSalesPerson(data.salesPerson ? getSalesPersonName(data.salesPerson) : '');
         setSalesPersonId(data.salesPerson ? getSalesPersonId(data.salesPerson) : '');
         setBrokerName(data.brokerName || '');
+        setFileNo(data.file_no || '');
+        setSumairoSalesOrderNo(data.sumairoSalesOrderNo || '');
+        setFreight(data.freight != null ? String(data.freight) : '');
       })
       .catch(err => setFetchError(err instanceof Error ? err.message : 'Failed to load order'))
       .finally(() => setFetching(false));
   }, [saleId]);
 
   if (!saleId) return null;
+
+  const isFor = deliveryTerm.startsWith('FOR');
 
   const companyFromOptions = COMPANY_FROM_OPTIONS.includes(companyFrom)
     ? COMPANY_FROM_OPTIONS
@@ -144,6 +158,9 @@ export default function SaleEditModal({ saleId, feedOptions, onClose, onSaved }:
         remarks: remarks || '',
         salesPerson: salesPersonId || salesPerson || '',
         brokerName: brokerName || '',
+        file_no: fileNo || undefined,
+        sumairoSalesOrderNo: sumairoSalesOrderNo || undefined,
+        freight: isFor && freight !== '' && Number.isFinite(parseFloat(freight)) ? parseFloat(freight) : null,
         status: getStatusId(sale.status) || null,
       });
       onSaved();
@@ -180,14 +197,22 @@ export default function SaleEditModal({ saleId, feedOptions, onClose, onSaved }:
               <div className="form-grid">
 
                 {/* Sale Type */}
-                <div className="fg wide">
+                <div className="fg">
                   <label className="fl">Sale Type</label>
-                  <select className="fi" value={saleType} onChange={e => setSaleType(e.target.value)}>
+                  <select className="fi" value={saleType} onChange={e => {
+                    const t = e.target.value;
+                    setSaleType(t);
+                    if (!getDeliveryTerms(t).includes(deliveryTerm)) setDeliveryTerm('');
+                  }}>
                     <option value="Export">Export</option>
                     <option value="Local">Local</option>
                     <option value="HSS">HSS</option>
                     <option value="TOW">TOW</option>
                   </select>
+                </div>
+                <div className="fg">
+                  <label className="fl">Sumairo Sales Order No</label>
+                  <input className="fi" value={sumairoSalesOrderNo} onChange={e => setSumairoSalesOrderNo(e.target.value)} placeholder="e.g. SO-001" />
                 </div>
 
                 {/* Company From / To */}
@@ -279,11 +304,20 @@ export default function SaleEditModal({ saleId, feedOptions, onClose, onSaved }:
                   <label className="fl">Delivery Term</label>
                   <select className="fi" value={deliveryTerm} onChange={e => setDeliveryTerm(e.target.value)}>
                     <option value="">Select…</option>
-                    {DELIVERY_TERMS.map(t => (
+                    {(getDeliveryTerms(saleType).includes(deliveryTerm) || !deliveryTerm
+                      ? getDeliveryTerms(saleType)
+                      : [...getDeliveryTerms(saleType), deliveryTerm]
+                    ).map(t => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
                 </div>
+                {isFor && (
+                  <div className="fg">
+                    <label className="fl">Freight</label>
+                    <input className="fi" type="number" min={0} step={0.01} value={freight} onChange={e => setFreight(e.target.value)} />
+                  </div>
+                )}
 
                 {/* Storage Days, Transit Tolerance */}
                 <div className="fg">
@@ -365,6 +399,10 @@ export default function SaleEditModal({ saleId, feedOptions, onClose, onSaved }:
                     onChange={e => setRemarks(e.target.value)}
                     placeholder="e.g. Priority shipment"
                   />
+                </div>
+                <div className="fg">
+                  <label className="fl">File No</label>
+                  <input className="fi" value={fileNo} onChange={e => setFileNo(e.target.value)} placeholder="e.g. FILE-001" />
                 </div>
                 <div className="fg wide">
                   <label className="fl">Message</label>

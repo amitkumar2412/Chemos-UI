@@ -287,7 +287,9 @@ export interface PurchaseOrder {
   etd: string;
   eta: string;
   status?: StatusValue;
+  /** Derived by the backend: sum of receipt quantities. Read-only. */
   quantityReceived?: number | null;
+  /** Derived by the backend: earliest due date across receipts and payments. Read-only. */
   payDueDate?: string | null;
 }
 
@@ -417,11 +419,104 @@ export async function cancelPurchase(id: string): Promise<PurchaseOrder> {
   return apiClient.patch<PurchaseOrder>(`/purchase/${id}/cancel`);
 }
 
+// ── Purchase Receipts & Payments ─────────────────────────────────────────────
+
+/** Part 1 — a quantity received against a bill / B/L number. */
+export interface PurchaseReceipt {
+  id: string;
+  purchaseId: string;
+  quantity: number;
+  receiptNo: string;
+  receivedDate: string;   // YYYY-MM-DD
+  createdAt: string;
+}
+
+/** Part 2 — a payment. Not tied to any bill number. */
+export interface PurchasePayment {
+  id: string;
+  purchaseId: string;
+  amountInr: number;
+  paymentDate: string;    // YYYY-MM-DD ("Received date")
+  payDueDate: string;     // YYYY-MM-DD ("Due date")
+  createdAt: string;
+}
+
+export interface PurchaseReceiptSummary {
+  orderedQuantity: number;
+  totalReceivedQuantity: number;
+  remainingQuantity: number;
+  totalAmountInr: number;
+  overReceived: boolean;
+}
+
+export interface PurchaseReceiptPayload {
+  quantity: number;
+  receiptNo: string;
+  receivedDate: string;   // YYYY-MM-DD
+}
+
+export interface PurchasePaymentPayload {
+  amountInr: number;
+  paymentDate: string;    // YYYY-MM-DD
+  payDueDate: string;     // YYYY-MM-DD
+}
+
+export interface PurchaseReceiptsLinkage {
+  receipts: PurchaseReceipt[];
+  payments: PurchasePayment[];
+  summary: PurchaseReceiptSummary;
+}
+
+/** Single source of truth for the Receipts & Payments screen: receipts, payments and summary. */
+export async function fetchPurchaseReceipts(purchaseId: string): Promise<PurchaseReceiptsLinkage> {
+  const data = await apiClient.get<Partial<PurchaseReceiptsLinkage>>(
+    `/purchase/${encodeURIComponent(purchaseId)}/receipts`
+  );
+  return {
+    receipts: data.receipts ?? [],
+    payments: data.payments ?? [],
+    summary: data.summary as PurchaseReceiptSummary,
+  };
+}
+
+export async function createPurchaseReceipt(
+  purchaseId: string,
+  payload: PurchaseReceiptPayload
+): Promise<{ receipt: PurchaseReceipt; summary: PurchaseReceiptSummary }> {
+  return apiClient.post(`/purchase/${encodeURIComponent(purchaseId)}/receipts`, payload);
+}
+
+/** Full replace — send every field. */
 export async function updatePurchaseReceipt(
-  id: string,
-  payload: { quantityReceived: number; payDueDate: string }
-): Promise<PurchaseOrder> {
-  return apiClient.patch<PurchaseOrder>(`/purchase/${id}/receipt`, payload);
+  receiptId: string,
+  payload: PurchaseReceiptPayload
+): Promise<{ receipt: PurchaseReceipt; summary: PurchaseReceiptSummary }> {
+  return apiClient.put(`/purchase/receipts/${encodeURIComponent(receiptId)}`, payload);
+}
+
+/** Returns the summary object directly. */
+export async function deletePurchaseReceipt(receiptId: string): Promise<PurchaseReceiptSummary> {
+  return apiClient.delete<PurchaseReceiptSummary>(`/purchase/receipts/${encodeURIComponent(receiptId)}`);
+}
+
+export async function createPurchasePayment(
+  purchaseId: string,
+  payload: PurchasePaymentPayload
+): Promise<{ payment: PurchasePayment; summary: PurchaseReceiptSummary }> {
+  return apiClient.post(`/purchase/${encodeURIComponent(purchaseId)}/payments`, payload);
+}
+
+/** Full replace — send every field. */
+export async function updatePurchasePayment(
+  paymentId: string,
+  payload: PurchasePaymentPayload
+): Promise<{ payment: PurchasePayment; summary: PurchaseReceiptSummary }> {
+  return apiClient.put(`/purchase/payments/${encodeURIComponent(paymentId)}`, payload);
+}
+
+/** Returns the summary object directly. */
+export async function deletePurchasePayment(paymentId: string): Promise<PurchaseReceiptSummary> {
+  return apiClient.delete<PurchaseReceiptSummary>(`/purchase/payments/${encodeURIComponent(paymentId)}`);
 }
 
 export async function confirmSale(id: string): Promise<SaleEntry> {
@@ -436,9 +531,6 @@ export async function cancelSale(id: string): Promise<SaleEntry> {
   return apiClient.patch<SaleEntry>(`/sales/${id}/cancel`);
 }
 
-export async function updateSaleLiftedQty(id: string, liftedQty: number): Promise<SaleEntry> {
-  return apiClient.patch<SaleEntry>(`/sales/${id}/lifted-qty`, { liftedQty });
-}
 
 export interface CompareItem {
   id: string;

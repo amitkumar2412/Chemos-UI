@@ -155,11 +155,17 @@ export interface SaleEntry {
   remarks: string | null;
   salesPerson?: SalesPersonValue;
   brokerName?: string | null;
+  file_no?: string | null;
+  sumairoSalesOrderNo?: string | null;
+  freight?: number | null;
   status?: StatusValue;
   liftedQty?: number | null;
 }
 
 export interface SaleFormPayload {
+  file_no?: string;
+  sumairoSalesOrderNo?: string;
+  freight?: number | null;
   salesType: string;
   date?: string;
   companyTo: string;

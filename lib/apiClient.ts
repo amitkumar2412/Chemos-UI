@@ -46,7 +46,8 @@ export const tokenStorage = {
 };
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  /** `body` is the parsed error response, e.g. for reading per-field validation errors. */
+  constructor(public status: number, message: string, public body?: unknown) {
     super(message);
     this.name = 'ApiError';
   }
@@ -126,7 +127,7 @@ async function request<T>(
     
     // For all other errors (including 403 Forbidden for "wrong permissions"),
     // just throw normally without redirecting
-    throw new ApiError(res.status, data.message ?? data.detail ?? 'Request failed');
+    throw new ApiError(res.status, data.message ?? data.detail ?? data.error ?? 'Request failed', data);
   }
 
   return data as T;

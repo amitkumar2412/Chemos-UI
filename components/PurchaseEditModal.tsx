@@ -33,6 +33,11 @@ interface Props {
 
 const DELIVERY_TERMS = ['CIF', 'CFR', 'FOB', 'FOR DELIVERED', 'EX-WORKS'];
 const PURCHASE_TYPES = ['Import', 'HSS', 'Local', 'Tow'];
+
+function getDeliveryTerms(purchaseType: string): string[] {
+  if (['Import', 'Export', 'HSS'].includes(purchaseType)) return ['CIF', 'FOB', 'CFR'];
+  return DELIVERY_TERMS;
+}
 const CURRENCIES = [
   'USD', 'EUR', 'INR', 'GBP', 'JPY', 'CNY', 'AED', 'SGD', 'AUD', 'CAD', 'CHF',
   'ZAR', 'THB', 'HKD', 'KRW', 'MYR', 'NZD', 'SEK', 'NOK', 'DKK', 'RUB', 'BRL',
@@ -259,7 +264,11 @@ export default function PurchaseEditModal({ purchaseId, feedOptions, onClose, on
 
                 <div className="fg">
                   <label className="fl">Purchase Type</label>
-                  <select className="fi" value={purchaseType} onChange={e => setPurchaseType(e.target.value)}>
+                  <select className="fi" value={purchaseType} onChange={e => {
+                    const t = e.target.value;
+                    setPurchaseType(t);
+                    if (!getDeliveryTerms(t).includes(deliveryTerm)) setDeliveryTerm('');
+                  }}>
                     <option value="">Select…</option>
                     {PURCHASE_TYPES.map(t => (
                       <option key={t} value={t}>{t}</option>
@@ -421,7 +430,10 @@ export default function PurchaseEditModal({ purchaseId, feedOptions, onClose, on
                   <label className="fl">Inco Term</label>
                   <select className="fi" value={deliveryTerm} onChange={e => setDeliveryTerm(e.target.value)}>
                     <option value="">Select…</option>
-                    {DELIVERY_TERMS.map(t => (
+                    {(getDeliveryTerms(purchaseType).includes(deliveryTerm) || !deliveryTerm
+                      ? getDeliveryTerms(purchaseType)
+                      : [...getDeliveryTerms(purchaseType), deliveryTerm]
+                    ).map(t => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
