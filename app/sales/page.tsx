@@ -6,6 +6,7 @@ import Modal from '@/components/Modal';
 import SaleForm from '@/components/SaleForm';
 import SaleDetailModal from '@/components/SaleDetailModal';
 import SaleEditModal from '@/components/SaleEditModal';
+import SaleFlowModal, { SALE_FLOW_STEPS, type SaleFlowStep } from '@/components/SaleFlowModal';
 import ActionMenu from '@/components/ActionMenu';
 import { fetchFeedOptions, fetchAllSales, searchSales, createSale, getProductName, getPortName, getStatusName, getStatusId } from '@/lib/api';
 import type { StatusValue } from '@/lib/api';
@@ -40,6 +41,7 @@ export default function SalesPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [saleFlowTarget, setSaleFlowTarget] = useState<{ id: string; step: SaleFlowStep } | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -187,6 +189,7 @@ export default function SalesPage() {
                     <th style={TH}>Company From</th>
                     <th style={TH}>Product</th>
                     <th style={{ ...TH, textAlign: 'right' }}>Quantity (MT)</th>
+                    <th style={{ ...TH, textAlign: 'right' }}>Lifted Qty (MT)</th>
                     <th style={{ ...TH, textAlign: 'right' }}>Price (₹)</th>
                     <th style={TH}>Delivery Term</th>
                     <th style={TH}>Port</th>
@@ -214,6 +217,9 @@ export default function SalesPage() {
                       <td style={{ padding: '16px', fontSize: '14px', textAlign: 'right' }}>
                         {sale.quantity?.toLocaleString('en-IN') ?? '—'}
                       </td>
+                      <td style={{ padding: '16px', fontSize: '14px', textAlign: 'right' }}>
+                        {sale.liftedQty != null ? sale.liftedQty.toLocaleString('en-IN') : '—'}
+                      </td>
                       <td style={{ padding: '16px', fontSize: '14px', textAlign: 'right', fontWeight: '600' }}>
                         ₹{sale.price?.toLocaleString('en-IN') ?? '—'}
                       </td>
@@ -226,6 +232,14 @@ export default function SalesPage() {
                         <ActionMenu items={[
                           { label: 'View Details', onClick: () => setViewingId(sale.id) },
                           ...(!can('sales', 'canEdit') || isConfirmed(sale.status) ? [] : [{ label: 'Edit', onClick: () => setEditingId(sale.id) }]),
+                          // Sale Flow (post-confirmation): Delivery Orders → Liftings → Payment Receipts
+                          ...(isConfirmed(sale.status)
+                            ? SALE_FLOW_STEPS.map((s, i) => ({
+                                label: `${i + 1}. ${s.label}`,
+                                onClick: () => setSaleFlowTarget({ id: sale.id, step: s.id }),
+                                color: i === 2 ? '#48bb78' : '#4299e1',
+                              }))
+                            : []),
                         ]} />
                       </td>
                     </tr>
@@ -304,6 +318,15 @@ export default function SalesPage() {
         saleId={can('sales', 'canEdit') ? editingId : null}
         feedOptions={feedOptions}
         onClose={() => setEditingId(null)}
+        onSaved={() => loadSales(currentPage, query)}
+      />
+
+      {/* Sale Flow: Delivery Orders → Liftings → Payment Receipts */}
+      <SaleFlowModal
+        saleId={saleFlowTarget?.id ?? null}
+        step={saleFlowTarget?.step ?? 'do'}
+        canEdit={can('sales', 'canEdit')}
+        onClose={() => setSaleFlowTarget(null)}
         onSaved={() => loadSales(currentPage, query)}
       />
 
