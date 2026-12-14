@@ -169,8 +169,8 @@ export default function SaleLiftedTemplatePage() {
           marginBottom: '16px', padding: '12px 16px', borderRadius: '8px', fontSize: '13px', lineHeight: 1.6,
           background: 'rgba(66,153,225,0.08)', border: '1px solid rgba(66,153,225,0.3)', color: 'var(--blue)',
         }}>
-          ℹ Lifted quantity is now calculated from each sale&apos;s <strong>Liftings &amp; Payments</strong> register
-          (Order Management → Sales → ⋮ → Liftings &amp; Payments). Uploading this CSV no longer updates lifted or
+          ℹ Lifted quantity is now calculated from each sale&apos;s <strong>Liftings</strong> register
+          (Order Management → Sales → ⋮ → 2. Liftings). Uploading this CSV no longer updates lifted or
           remaining quantities — rows whose LIFTED_QTY differs from the register are listed as errors so you can
           spot mismatches.
         </div>
@@ -220,7 +220,7 @@ export default function SaleLiftedTemplatePage() {
               No uploads yet
             </h3>
             <p style={{ color: 'var(--gray)', marginBottom: '24px' }}>
-              Download the CSV to review lifted/remaining quantities. Record new liftings in Liftings &amp; Payments.
+              Download the CSV to review lifted/remaining quantities. Record new liftings from the sale&apos;s ⋮ → 2. Liftings.
             </p>
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <button

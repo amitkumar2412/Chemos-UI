@@ -30,7 +30,7 @@ import PurchaseReceiptModal from '@/components/PurchaseReceiptModal';
 import type { ReceiptsPart } from '@/components/PurchaseReceiptsSection';
 import SaleDetailModal from '@/components/SaleDetailModal';
 import SaleEditModal from '@/components/SaleEditModal';
-import SaleLiftingsModal from '@/components/SaleLiftingsModal';
+import SaleFlowModal, { SALE_FLOW_STEPS, type SaleFlowStep } from '@/components/SaleFlowModal';
 import ActionMenu from '@/components/ActionMenu';
 import SearchBox from '@/components/SearchBox';
 import Toast from '@/components/Toast';
@@ -83,7 +83,7 @@ export default function AdminPage() {
   const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [receiptTarget, setReceiptTarget] = useState<{ id: string; part: ReceiptsPart } | null>(null);
-  const [liftingsSaleId, setLiftingsSaleId] = useState<string | null>(null);
+  const [saleFlowTarget, setSaleFlowTarget] = useState<{ id: string; step: SaleFlowStep } | null>(null);
   const [toast, setToast] = useState<{ message: string; ok: boolean; visible: boolean }>({
     message: '', ok: true, visible: false,
   });
@@ -326,7 +326,7 @@ export default function AdminPage() {
               onAction={handleSaleAction}
               onView={setViewingSaleId}
               onEdit={(sale) => setEditingId(sale.id)}
-              onLiftings={setLiftingsSaleId}
+              onSaleFlow={(id, step) => setSaleFlowTarget({ id, step })}
             />
             <PaginationBar
               page={salePage}
@@ -360,10 +360,11 @@ export default function AdminPage() {
         onClose={() => setEditingId(null)}
         onSaved={loadOrders}
       />
-      <SaleLiftingsModal
-        saleId={canViewSales ? liftingsSaleId : null}
+      <SaleFlowModal
+        saleId={canViewSales ? saleFlowTarget?.id ?? null : null}
+        step={saleFlowTarget?.step ?? 'do'}
         canEdit={can('sales', 'canEdit')}
-        onClose={() => setLiftingsSaleId(null)}
+        onClose={() => setSaleFlowTarget(null)}
         onSaved={loadOrders}
       />
       <Toast message={toast.message} ok={toast.ok} visible={toast.visible} />
@@ -510,14 +511,14 @@ function SaleTable({
   onAction,
   onView,
   onEdit,
-  onLiftings,
+  onSaleFlow,
 }: {
   orders: SaleEntry[];
   actioning: { id: string; action: OrderAction } | null;
   onAction: (id: string, action: OrderAction) => void;
   onView: (id: string) => void;
   onEdit: (sale: SaleEntry) => void;
-  onLiftings: (id: string) => void;
+  onSaleFlow: (id: string, step: SaleFlowStep) => void;
 }) {
   const { can } = usePermissions();
   if (orders.length === 0) return <EmptyState label="sale" />;
@@ -576,11 +577,12 @@ function SaleTable({
                     { label: 'View Details', onClick: () => onView(o.id) },
                     ...(can('sales', 'canEdit') ? [{ label: 'Edit', onClick: () => onEdit(o) }] : []),
                     ...((getStatusId(o.status) || getStatusName(o.status)).toUpperCase() === 'CONFIRMED'
-                      ? [{
-                          label: can('sales', 'canEdit') ? 'Liftings & Payments' : 'View Liftings & Payments',
-                          onClick: () => onLiftings(o.id),
-                          color: '#48bb78',
-                        }]
+                      // Sale Flow (post-confirmation): Delivery Orders → Liftings → Payment Receipts
+                      ? SALE_FLOW_STEPS.map((s, i) => ({
+                          label: `${i + 1}. ${s.label}`,
+                          onClick: () => onSaleFlow(o.id, s.id),
+                          color: i === 2 ? '#48bb78' : '#4299e1',
+                        }))
                       : []),
                     ...(can('sales', 'canApprove') ? orderActionItems(o.id, o.status, actioning, onAction) : []),
                   ]} />
