@@ -112,6 +112,7 @@ export default function SaleForm({ feedOptions, onSubmit, initialData }: SaleFor
     if (!Number.isFinite(qty) || qty <= 0) missing.push('Quantity');
     if (!Number.isFinite(priceVal) || priceVal <= 0) missing.push('Price');
     if (!port) missing.push('Port');
+    if (!marketStatus) missing.push('Market Status');
     if (missing.length) {
       setResult({ msg: 'Please fill: ' + missing.join(', '), ok: false });
       return;
@@ -295,7 +296,7 @@ export default function SaleForm({ feedOptions, onSubmit, initialData }: SaleFor
               value={marketPrice} onChange={e => setMarketPrice(e.target.value)} />
           </div>
           <div className="fg">
-            <label className="fl">Market Status</label>
+            <label className="fl">Market Status <span className="req">*</span></label>
             <select className="fi" value={marketStatus} onChange={e => setMarketStatus(e.target.value)}>
               <option value="">Select…</option>
               {Array.isArray(marketStatusOptions) && marketStatusOptions.map(o => (
